@@ -16,6 +16,8 @@ NO_FROST = "no frost date on file"
 
 
 def load_rows(path: Path, key: str) -> dict[str, dict[str, str]]:
+    """Read the CSV at path, returning a dict mapping each casefolded
+    value of the column named key to that row's fields."""
     rows: dict[str, dict[str, str]] = {}
     with path.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
@@ -24,19 +26,24 @@ def load_rows(path: Path, key: str) -> dict[str, dict[str, str]]:
 
 
 def month_day(value: str) -> date:
+    """Convert an MM-DD string like '04-15' to a date in the reference year (2026)."""
     month, day = value.split("-")
     return date(REFERENCE_YEAR, int(month), int(day))
 
 
 def format_month_day(value: date) -> str:
+    """Format a date as an MM-DD string, like '04-15'."""
     return f"{value.month:02d}-{value.day:02d}"
 
 
 def no_frost(city_row: dict[str, str]) -> bool:
+    """Return True if the city row has no frost date on file (both fields are '00-00')."""
     return city_row["last_spring"] == "00-00" and city_row["first_fall"] == "00-00"
 
 
 def window_lines(city_row: dict[str, str], crop_row: dict[str, str]) -> str:
+    """Return the four-line planting window for a city row and a crop
+    row: city, crop, sow date, and transplant date."""
     last_spring = month_day(city_row["last_spring"])
     sow = last_spring - timedelta(days=int(crop_row["sow_days_before_last_frost"]))
     transplant = last_spring + timedelta(
@@ -53,6 +60,7 @@ def window_lines(city_row: dict[str, str], crop_row: dict[str, str]) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build and return the argparse parser for the frostline command line."""
     parser = argparse.ArgumentParser(prog="frostline")
     sub = parser.add_subparsers(dest="command", required=True)
     window = sub.add_parser("window")
@@ -62,6 +70,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse argv, look up the city and crop, and print the planting
+    window or the no-frost message; return 0 on success, 2 on unknown
+    city or crop."""
     args = build_parser().parse_args(argv)
     cities = load_rows(CITIES_PATH, "city")
     crops = load_rows(CROPS_PATH, "crop")
