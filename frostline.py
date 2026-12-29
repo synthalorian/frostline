@@ -93,22 +93,22 @@ def main(argv: list[str] | None = None) -> int:
     window or the no-frost message; return 0 on success and 2 on unknown
     names or invalid table data."""
     args = build_parser().parse_args(argv)
-    cities = load_rows(CITIES_PATH, "city")
-    crops = load_rows(CROPS_PATH, "crop")
-    city_row = cities.get(args.city.casefold())
-    if city_row is None:
-        print(f"unknown city: {args.city}", file=sys.stderr)
-        return 2
-    crop_row = crops.get(args.crop.casefold())
-    if crop_row is None:
-        print(f"unknown crop: {args.crop}", file=sys.stderr)
-        return 2
     try:
+        cities = load_rows(CITIES_PATH, "city")
+        crops = load_rows(CROPS_PATH, "crop")
+        city_row = cities.get(args.city.casefold())
+        if city_row is None:
+            print(f"unknown city: {args.city}", file=sys.stderr)
+            return 2
+        crop_row = crops.get(args.crop.casefold())
+        if crop_row is None:
+            print(f"unknown crop: {args.crop}", file=sys.stderr)
+            return 2
         if no_frost(city_row):
             print(NO_FROST)
             return 0
         lines = window_lines(city_row, crop_row)
-    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+    except (KeyError, TypeError, ValueError, OverflowError, AttributeError) as exc:
         print(f"invalid frost or crop data: {exc}", file=sys.stderr)
         return 2
     print(lines)

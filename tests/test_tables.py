@@ -132,6 +132,69 @@ class MainTableTests(unittest.TestCase):
             self.assertTrue(stderr.startswith("invalid frost or crop data:"), stderr)
             self.assertNotIn("Traceback", stderr)
 
+    def test_missing_key_column_exits_2_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cities_path = Path(tmp) / "cities.csv"
+            cities_path.write_bytes(
+                b"name,last_spring,first_fall\nRichmond,04-15,10-26\n"
+            )
+            with mock.patch.object(frostline, "CITIES_PATH", cities_path):
+                missing_city_key = call_main(
+                    "window", "--city", "Richmond", "--crop", "tomato"
+                )
+
+            cities_path.write_bytes(
+                b"city,last_spring,first_fall\nRichmond,04-15,10-26\n"
+            )
+            crops_path = Path(tmp) / "crops.csv"
+            crops_path.write_bytes(
+                b"name,sow_days_before_last_frost,transplant_days_after_last_frost\n"
+                b"tomato,42,0\n"
+            )
+            with (
+                mock.patch.object(frostline, "CITIES_PATH", cities_path),
+                mock.patch.object(frostline, "CROPS_PATH", crops_path),
+            ):
+                missing_crop_key = call_main(
+                    "window", "--city", "Richmond", "--crop", "tomato"
+                )
+
+        for code, stdout, stderr in (missing_city_key, missing_crop_key):
+            self.assertEqual(code, 2)
+            self.assertEqual(stdout, "")
+            self.assertTrue(stderr.startswith("invalid frost or crop data:"), stderr)
+            self.assertNotIn("Traceback", stderr)
+
+    def test_short_rows_missing_key_value_exit_2_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cities_path = Path(tmp) / "cities.csv"
+            cities_path.write_bytes(b"last_spring,city\n04-15\n")
+            with mock.patch.object(frostline, "CITIES_PATH", cities_path):
+                short_city_key = call_main(
+                    "window", "--city", "Richmond", "--crop", "tomato"
+                )
+
+            cities_path.write_bytes(
+                b"city,last_spring,first_fall\nRichmond,04-15,10-26\n"
+            )
+            crops_path = Path(tmp) / "crops.csv"
+            crops_path.write_bytes(
+                b"sow_days_before_last_frost,crop\n42\n"
+            )
+            with (
+                mock.patch.object(frostline, "CITIES_PATH", cities_path),
+                mock.patch.object(frostline, "CROPS_PATH", crops_path),
+            ):
+                short_crop_key = call_main(
+                    "window", "--city", "Richmond", "--crop", "tomato"
+                )
+
+        for code, stdout, stderr in (short_city_key, short_crop_key):
+            self.assertEqual(code, 2)
+            self.assertEqual(stdout, "")
+            self.assertTrue(stderr.startswith("invalid frost or crop data:"), stderr)
+            self.assertNotIn("Traceback", stderr)
+
     def test_short_rows_with_missing_values_exit_2_cleanly(self):
         with tempfile.TemporaryDirectory() as tmp:
             cities_path = Path(tmp) / "cities.csv"
