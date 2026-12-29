@@ -231,6 +231,57 @@ class DateWindowTests(unittest.TestCase):
         self.assertEqual(frostline.month_day("04-15"), date(2026, 4, 15))
         self.assertEqual(frostline.month_day("12-31"), date(2026, 12, 31))
 
+    def test_window_lines_rejects_invalid_day_offsets(self):
+        city = {"city": "Richmond", "last_spring": "04-15", "first_fall": "10-26"}
+        base_crop = {
+            "crop": "tomato",
+            "sow_days_before_last_frost": "42",
+            "transplant_days_after_last_frost": "0",
+        }
+        for field in ("sow_days_before_last_frost", "transplant_days_after_last_frost"):
+            for value in ("1_0", "10.5", "４２", "42abc", "", "+", None):
+                with self.subTest(field=field, value=value):
+                    crop = {**base_crop, field: value}
+                    with self.assertRaises(ValueError):
+                        frostline.window_lines(city, crop)
+
+    def test_window_lines_rejects_out_of_range_offsets(self):
+        city = {"city": "Phoenix", "last_spring": "01-15", "first_fall": "12-15"}
+        for sow, transplant in (("1000000000", "0"), ("0", "10000000")):
+            crop = {
+                "crop": "tomato",
+                "sow_days_before_last_frost": sow,
+                "transplant_days_after_last_frost": transplant,
+            }
+            with self.subTest(sow=sow, transplant=transplant):
+                with self.assertRaises(ValueError):
+                    frostline.window_lines(city, crop)
+
+    def test_main_reports_invalid_window_data_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_crops = Path(tmp) / "crops.csv"
+            bad_crops.write_text(
+                "crop,sow_days_before_last_frost,transplant_days_after_last_frost\n"
+                "tomato,not-a-number,0\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(frostline, "CROPS_PATH", bad_crops):
+                bad_offset = call_main("window", "--city", "Richmond", "--crop", "tomato")
+
+            bad_cities = Path(tmp) / "cities.csv"
+            bad_cities.write_text(
+                "city,last_spring,first_fall\nRichmond,04-31,10-26\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(frostline, "CITIES_PATH", bad_cities):
+                bad_date = call_main("window", "--city", "Richmond", "--crop", "tomato")
+
+        for code, stdout, stderr in (bad_offset, bad_date):
+            self.assertEqual(code, 2)
+            self.assertEqual(stdout, "")
+            self.assertNotEqual(stderr, "")
+            self.assertNotIn("Traceback", stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

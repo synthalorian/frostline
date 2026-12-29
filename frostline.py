@@ -42,6 +42,16 @@ def format_month_day(value: date) -> str:
     return f"{value.month:02d}-{value.day:02d}"
 
 
+def _day_offset(value: str) -> int:
+    if not isinstance(value, str):
+        raise ValueError("day offset must be an integer")
+    text = value.strip()
+    digits = text[1:] if text[:1] in ("+", "-") else text
+    if not digits or any(char < "0" or char > "9" for char in digits):
+        raise ValueError(f"invalid day offset: {value!r}")
+    return int(text)
+
+
 def no_frost(city_row: dict[str, str]) -> bool:
     """Return True if the city row has no frost date on file (both fields are '00-00')."""
     return city_row["last_spring"] == "00-00" and city_row["first_fall"] == "00-00"
@@ -51,10 +61,13 @@ def window_lines(city_row: dict[str, str], crop_row: dict[str, str]) -> str:
     """Return the four-line planting window for a city row and a crop
     row: city, crop, sow date, and transplant date."""
     last_spring = month_day(city_row["last_spring"])
-    sow = last_spring - timedelta(days=int(crop_row["sow_days_before_last_frost"]))
-    transplant = last_spring + timedelta(
-        days=int(crop_row["transplant_days_after_last_frost"])
-    )
+    sow_days = _day_offset(crop_row["sow_days_before_last_frost"])
+    transplant_days = _day_offset(crop_row["transplant_days_after_last_frost"])
+    try:
+        sow = last_spring - timedelta(days=sow_days)
+        transplant = last_spring + timedelta(days=transplant_days)
+    except OverflowError as exc:
+        raise ValueError("day offset out of range") from exc
     return "\n".join(
         [
             f"city: {city_row['city']}",
@@ -77,8 +90,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     """Parse argv, look up the city and crop, and print the planting
-    window or the no-frost message; return 0 on success, 2 on unknown
-    city or crop."""
+    window or the no-frost message; return 0 on success and 2 on unknown
+    names or invalid table data."""
     args = build_parser().parse_args(argv)
     cities = load_rows(CITIES_PATH, "city")
     crops = load_rows(CROPS_PATH, "crop")
@@ -90,10 +103,15 @@ def main(argv: list[str] | None = None) -> int:
     if crop_row is None:
         print(f"unknown crop: {args.crop}", file=sys.stderr)
         return 2
-    if no_frost(city_row):
-        print(NO_FROST)
-        return 0
-    print(window_lines(city_row, crop_row))
+    try:
+        if no_frost(city_row):
+            print(NO_FROST)
+            return 0
+        lines = window_lines(city_row, crop_row)
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        print(f"invalid frost or crop data: {exc}", file=sys.stderr)
+        return 2
+    print(lines)
     return 0
 
 
