@@ -20,7 +20,7 @@ def load_rows(path: Path, key: str) -> dict[str, dict[str, str]]:
     value of the column named key to that row's fields."""
     rows: dict[str, dict[str, str]] = {}
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        for row in csv.DictReader(handle):
+        for row in csv.DictReader(handle, skipinitialspace=True):
             rows[row[key].casefold()] = row
     return rows
 

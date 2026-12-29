@@ -170,6 +170,33 @@ class TableLookupTests(unittest.TestCase):
             ),
         )
 
+    def test_load_rows_skips_space_after_delimiter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cities.csv"
+            path.write_text(
+                'city, last_spring, first_fall\n'
+                "Miami, 00-00, 00-00\n"
+                'Richmond, "04-15", 10-26\n',
+                encoding="utf-8",
+            )
+            rows = frostline.load_rows(path, "city")
+            with mock.patch.object(frostline, "CITIES_PATH", path):
+                miami = call_main("window", "--city", "Miami", "--crop", "tomato")
+                richmond = call_main("window", "--city", "Richmond", "--crop", "tomato")
+
+        self.assertEqual(rows["richmond"]["last_spring"], "04-15")
+        self.assertEqual(rows["richmond"]["first_fall"], "10-26")
+        self.assertTrue(frostline.no_frost(rows["miami"]))
+        self.assertEqual(miami, (0, frostline.NO_FROST + "\n", ""))
+        self.assertEqual(
+            richmond,
+            (
+                0,
+                "city: Richmond\ncrop: tomato\nsow: 03-04\ntransplant: 04-15\n",
+                "",
+            ),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
