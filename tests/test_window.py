@@ -283,5 +283,28 @@ class DateWindowTests(unittest.TestCase):
             self.assertNotIn("Traceback", stderr)
 
 
+class CliArgumentTests(unittest.TestCase):
+    def test_abbreviated_option_names_are_rejected(self):
+        cases = [
+            ("window", "--ci", "Richmond", "--crop", "tomato"),
+            ("window", "--city", "Richmond", "--cr", "tomato"),
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                result = run(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_equals_option_syntax_still_works(self):
+        result = run("window", "--city=Richmond", "--crop=tomato")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            result.stdout,
+            "city: Richmond\ncrop: tomato\nsow: 03-04\ntransplant: 04-15\n",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

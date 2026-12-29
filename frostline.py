@@ -80,9 +80,9 @@ def window_lines(city_row: dict[str, str], crop_row: dict[str, str]) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     """Build and return the argparse parser for the frostline command line."""
-    parser = argparse.ArgumentParser(prog="frostline")
+    parser = argparse.ArgumentParser(prog="frostline", allow_abbrev=False)
     sub = parser.add_subparsers(dest="command", required=True)
-    window = sub.add_parser("window")
+    window = sub.add_parser("window", allow_abbrev=False)
     window.add_argument("--city", required=True)
     window.add_argument("--crop", required=True)
     return parser
