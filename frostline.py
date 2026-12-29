@@ -27,8 +27,14 @@ def load_rows(path: Path, key: str) -> dict[str, dict[str, str]]:
 
 def month_day(value: str) -> date:
     """Convert an MM-DD string like '04-15' to a date in the reference year (2026)."""
-    month, day = value.split("-")
-    return date(REFERENCE_YEAR, int(month), int(day))
+    if (
+        not isinstance(value, str)
+        or len(value) != 5
+        or value[2] != "-"
+        or any(char < "0" or char > "9" for char in (value[0], value[1], value[3], value[4]))
+    ):
+        raise ValueError(f"invalid MM-DD date: {value!r}")
+    return date(REFERENCE_YEAR, int(value[:2]), int(value[3:]))
 
 
 def format_month_day(value: date) -> str:

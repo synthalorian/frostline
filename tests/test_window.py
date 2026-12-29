@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -196,6 +197,39 @@ class TableLookupTests(unittest.TestCase):
                 "",
             ),
         )
+
+
+class DateWindowTests(unittest.TestCase):
+    def test_month_day_rejects_non_mm_dd_values(self):
+        invalid = [
+            "4-5",
+            "04-5",
+            "4-05",
+            "004-05",
+            "04-005",
+            "04-05-2026",
+            "0_4-05",
+            "04-0_5",
+            "０４-０５",
+            " 04-05",
+            "04-05 ",
+            "",
+            "--",
+            "00-00",
+            "13-01",
+            "02-29",
+            "04-31",
+            None,
+        ]
+        for value in invalid:
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    frostline.month_day(value)
+
+    def test_month_day_accepts_valid_reference_dates(self):
+        self.assertEqual(frostline.month_day("01-01"), date(2026, 1, 1))
+        self.assertEqual(frostline.month_day("04-15"), date(2026, 4, 15))
+        self.assertEqual(frostline.month_day("12-31"), date(2026, 12, 31))
 
 
 if __name__ == "__main__":
