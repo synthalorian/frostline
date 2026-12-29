@@ -1,10 +1,16 @@
 """Planting-window contract from SPEC.md."""
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+import frostline
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -130,6 +136,38 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(
             result.stdout,
             "city: Denver\ncrop: beans\nsow: 05-05\ntransplant: 05-12\n",
+        )
+
+
+def call_main(*args):
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = frostline.main(list(args))
+    return code, stdout.getvalue(), stderr.getvalue()
+
+
+class TableLookupTests(unittest.TestCase):
+    def test_load_rows_accepts_utf8_bom(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cities.csv"
+            path.write_text(
+                "\ufeffcity,last_spring,first_fall\nRichmond,04-15,10-26\n",
+                encoding="utf-8",
+            )
+            rows = frostline.load_rows(path, "city")
+            with mock.patch.object(frostline, "CITIES_PATH", path):
+                result = call_main("window", "--city", "richmond", "--crop", "tomato")
+
+        self.assertEqual(list(rows), ["richmond"])
+        self.assertEqual(rows["richmond"]["last_spring"], "04-15")
+        self.assertEqual(
+            result,
+            (
+                0,
+                "city: Richmond\ncrop: tomato\nsow: 03-04\ntransplant: 04-15\n",
+                "",
+            ),
         )
 
 
